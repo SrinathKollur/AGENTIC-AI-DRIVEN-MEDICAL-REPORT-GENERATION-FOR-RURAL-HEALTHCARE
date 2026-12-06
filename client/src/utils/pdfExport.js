@@ -28,30 +28,21 @@ function isDevanagariToken(str) {
   return /[\u0900-\u097F]/.test(str);
 }
 
-/**
- * Draws mixed English/ASCII + Hindi Devanagari text with word wrapping.
- * Switches between Helvetica (ASCII/numbers/citations) and NotoDeva (Devanagari)
- * so Latin tokens like [F-001] and g/dL are never dropped.
- */
 function drawMixedText(doc, text, startX, startY, maxWidth, { fontSize = 10, lineHeight = 14, boldLatin = false } = {}) {
   const safeText = String(text || "").replace(/\s+/g, " ").trim();
   if (!safeText) return startY;
 
   doc.setFontSize(fontSize);
-  // Tokenize preserving spaces
   const words = safeText.split(/(\s+)/);
   let cursorX = startX;
   let cursorY = startY;
-
   const pageHeight = doc.internal.pageSize.getHeight();
   const bottomMargin = 48;
 
   for (const token of words) {
     if (!token) continue;
-    // Split a single token into Devanagari vs non-Devanagari runs if mixed
     const subRuns = token.match(/[\u0900-\u097F\u200C\u200D]+|[^\u0900-\u097F\u200C\u200D]+/g) || [token];
 
-    // Measure full token width first for clean wrapping
     let tokenWidth = 0;
     for (const run of subRuns) {
       if (isDevanagariToken(run)) doc.setFont("NotoDeva", "normal");
@@ -82,9 +73,111 @@ function drawMixedText(doc, text, startX, startY, maxWidth, { fontSize = 10, lin
 }
 
 /**
- * Generates and triggers download of an anonymized bilingual PDF summary.
+ * Renders regional Indian scripts (Telugu, Kannada, Tulu, Tamil, Malayalam, Bengali, Odia, Gujarati, Punjabi)
+ * via browser Canvas font shaping and embeds pages cleanly into jsPDF.
+ */
+function exportViaShapedCanvasPdf(report) {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const pageW = 595;
+  const pageH = 842;
+  const scale = 2;
+
+  const lines = [
+    { text: `CareNote Medical Report Summary (${report.language.toUpperCase()})`, size: 17, bold: true, color: "#0f766e" },
+    { text: `Report ID: ${report.reportId} | ${new Date(report.createdAt).toLocaleString()}`, size: 10, color: "#475569" },
+    { text: report.disclaimer, size: 11, bold: true, color: "#92400e" },
+    { text: report.doctorHandoffSummary?.heading || "", size: 13, bold: true, color: "#0f172a" },
+    { text: report.doctorHandoffSummary?.note || "", size: 11, color: "#1e293b" },
+    { text: report.overallSummary || "", size: 11, color: "#334155" },
+  ];
+
+  for (const test of report.tests || []) {
+    const exp = (report.explanations || []).find((e) => e.factId === test.factId);
+    lines.push({ text: " ", size: 6 });
+    lines.push({
+      text: `[${test.factId}] ${test.name}: ${test.value} ${test.unit || ""} — ${test.analysisStatus}${test.isRedFlag ? " [RED FLAG]" : ""}`,
+      size: 12,
+      bold: true,
+      color: test.isRedFlag ? "#b91c1c" : "#0f766e",
+    });
+    lines.push({
+      text: `Range: ${test.activeRange ? test.activeRange : "No range in report"} | Guideline: ${test.guidelineId || "No local reference found"}`,
+      size: 10,
+      color: "#475569",
+    });
+    if (exp) {
+      lines.push({ text: exp.whatItMeasures, size: 10.5, color: "#1e293b" });
+      lines.push({ text: exp.whatResultMeans, size: 10.5, color: "#0f172a" });
+      lines.push({ text: exp.precautions, size: 10.5, color: "#1e293b" });
+      lines.push({ text: exp.whenToSeeDoctor, size: 10.5, color: test.isRedFlag ? "#b91c1c" : "#1e293b" });
+    }
+  }
+
+  let canvas = document.createElement("canvas");
+  canvas.width = pageW * scale;
+  canvas.height = pageH * scale;
+  let ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, pageW, pageH);
+
+  let y = 44;
+  const marginX = 40;
+  const maxWidth = pageW - marginX * 2;
+  let pageIndex = 0;
+
+  const flushPage = () => {
+    if (pageIndex > 0) doc.addPage();
+    doc.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, pageW, pageH);
+    pageIndex += 1;
+    canvas = document.createElement("canvas");
+    canvas.width = pageW * scale;
+    canvas.height = pageH * scale;
+    ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, pageW, pageH);
+    y = 44;
+  };
+
+  for (const item of lines) {
+    ctx.font = `${item.bold ? "bold " : ""}${item.size}px system-ui, sans-serif`;
+    ctx.fillStyle = item.color || "#0f172a";
+    const words = String(item.text || "").split(/\s+/);
+    let currentLine = "";
+
+    for (const w of words) {
+      const testLine = currentLine ? `${currentLine} ${w}` : w;
+      if (ctx.measureText(testLine).width > maxWidth && currentLine) {
+        if (y > pageH - 44) flushPage();
+        ctx.fillText(currentLine, marginX, y);
+        y += item.size + 5;
+        currentLine = w;
+      } else {
+        currentLine = testLine;
+      }
+    }
+    if (currentLine) {
+      if (y > pageH - 44) flushPage();
+      ctx.fillText(currentLine, marginX, y);
+      y += item.size + 7;
+    }
+  }
+
+  if (pageIndex > 0) doc.addPage();
+  doc.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, pageW, pageH);
+  doc.save(`${report.reportId}-${report.language}.pdf`);
+  return doc;
+}
+
+/**
+ * Generates and triggers download of an anonymized multilingual PDF summary.
  */
 export async function exportReportToPdf(report) {
+  if (!["en", "hi", "mr"].includes(report.language)) {
+    return exportViaShapedCanvasPdf(report);
+  }
+
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   await ensureDevanagariFont(doc);
 
@@ -101,7 +194,6 @@ export async function exportReportToPdf(report) {
     }
   };
 
-  // Header band
   doc.setFillColor(13, 115, 119);
   doc.rect(marginX, y - 18, maxWidth, 44, "F");
   doc.setTextColor(255, 255, 255);
@@ -109,7 +201,9 @@ export async function exportReportToPdf(report) {
     doc,
     report.language === "hi"
       ? "केयरनोट ग्रामीण लैब रिपोर्ट सारांश (शैक्षिक)"
-      : "CareNote Rural Lab Report Educational Summary",
+      : report.language === "mr"
+        ? "केअरनोट ग्रामीण लॅब अहवाल सारांश (शैक्षणिक)"
+        : "CareNote Rural Lab Report Educational Summary",
     marginX + 12,
     y + 4,
     maxWidth - 24,
@@ -128,7 +222,6 @@ export async function exportReportToPdf(report) {
   );
   y += 14;
 
-  // Mandatory Disclaimer Box
   doc.setFillColor(254, 243, 199);
   doc.setDrawColor(217, 119, 6);
   doc.rect(marginX, y - 10, maxWidth, 38, "FD");
@@ -140,7 +233,6 @@ export async function exportReportToPdf(report) {
   });
   y = Math.max(afterDisclaimerY + 12, y + 40);
 
-  // Doctor Handoff Summary
   doc.setTextColor(15, 23, 42);
   y = drawMixedText(doc, report.doctorHandoffSummary?.heading || "Summary", marginX, y, maxWidth, {
     fontSize: 11.5,
@@ -158,7 +250,6 @@ export async function exportReportToPdf(report) {
   });
   y += 8;
 
-  // Per-Test Findings
   for (const test of report.tests || []) {
     const exp = (report.explanations || []).find((e) => e.factId === test.factId);
     ensureSpace(125);
@@ -200,7 +291,6 @@ export async function exportReportToPdf(report) {
     y += 8;
   }
 
-  // Optional Reviewed-By block
   if (report.reviewedBy?.clinicianName || report.reviewedBy?.notes) {
     ensureSpace(60);
     doc.setTextColor(15, 23, 42);

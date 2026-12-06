@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import { z } from "zod";
 import { env } from "../config/env.js";
+import { SUPPORTED_LANG_CODES } from "../config/languages.js";
 import { connectDatabase, getDatabaseStatus } from "../config/db.js";
 import { isGeminiConfigured } from "../services/geminiClient.js";
 import { runMedicalReportPipeline } from "../orchestrator/pipeline.js";
@@ -18,7 +19,7 @@ const upload = multer({
 });
 
 const AnalyzeBodySchema = z.object({
-  language: z.enum(["en", "hi"]).default("en"),
+  language: z.enum(SUPPORTED_LANG_CODES).default("en"),
   consentAccepted: z.preprocess((v) => v === true || v === "true", z.boolean()),
   demoMode: z.preprocess((v) => v === true || v === "true", z.boolean()).default(false),
   useDemoRanges: z.preprocess((v) => v === true || v === "true", z.boolean()).default(false),

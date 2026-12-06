@@ -89,20 +89,12 @@ export function HomePage() {
     setErrorMsg("");
 
     if (!consentAccepted) {
-      setErrorMsg(
-        language === "hi"
-          ? "आगे बढ़ने से पहले कृपया सहमति बॉक्स पर टिक करें।"
-          : "Please check the consent & medical disclaimer box before continuing."
-      );
+      setErrorMsg(t.consentError);
       return;
     }
 
     if (!selectedFile && !rawText.trim()) {
-      setErrorMsg(
-        language === "hi"
-          ? "कृपया रिपोर्ट फ़ाइल अपलोड करें, टेक्स्ट पेस्ट करें या नीचे से एक डेमो सैंपल चुनें।"
-          : "Please upload a PDF/image report, paste lab text, or select a synthetic sample below."
-      );
+      setErrorMsg(t.noInputError);
       return;
     }
 

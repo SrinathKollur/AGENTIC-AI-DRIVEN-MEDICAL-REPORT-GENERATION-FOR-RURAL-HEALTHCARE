@@ -23,7 +23,7 @@ import { exportReportToPdf } from "../utils/pdfExport";
 import { runOfflineDemoPipeline } from "../utils/offlinePipeline";
 
 export function ResultsPage() {
-  const { language, t } = useLanguage();
+  const { language, languageMeta, t } = useLanguage();
   const { currentReport, setCurrentReport, lastRequestInput } = useReport();
   const navigate = useNavigate();
 
@@ -112,7 +112,7 @@ export function ResultsPage() {
     ].filter(Boolean);
 
     const utterance = new SpeechSynthesisUtterance(parts.join(". ").replace(/\[[FG]-\d+\]/g, ""));
-    utterance.lang = currentReport.language === "hi" ? "hi-IN" : "en-IN";
+    utterance.lang = languageMeta?.ttsLang || "en-IN";
     utterance.rate = 0.95;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
@@ -187,9 +187,6 @@ export function ResultsPage() {
             {(currentReport.capabilitiesUsed || []).map((cap) => (
               <CapabilityBadge key={cap} label={cap} />
             ))}
-            <span className="text-xs text-slate-500">
-              DB: {currentReport.persistence?.saved ? "MongoDB Atlas (7d TTL)" : currentReport.persistence?.mode || "Stateless"}
-            </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{t.resultsTitle}</h1>
         </div>
@@ -244,11 +241,7 @@ export function ResultsPage() {
       {/* Language Switch Regeneration Prompt */}
       {languageMismatch && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-indigo-50 border border-indigo-300 p-4 text-sm text-indigo-950">
-          <span>
-            {language === "hi"
-              ? "आपने भाषा हिंदी में बदल दी है। क्या इस रिपोर्ट का सारांश हिंदी में तैयार करें?"
-              : "You switched language to English. Regenerate this report summary in English?"}
-          </span>
+          <span>{t.switchPrompt}</span>
           <button
             type="button"
             onClick={handleRegenerateInCurrentLanguage}
@@ -256,7 +249,7 @@ export function ResultsPage() {
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white px-4 py-1.5 text-sm font-semibold cursor-pointer"
           >
             <RefreshCw className={`h-4 w-4 ${switchingLang ? "animate-spin" : ""}`} />
-            <span>{switchingLang ? "Updating..." : language === "hi" ? "हिंदी में बदलें" : "Switch to English"}</span>
+            <span>{switchingLang ? "Updating..." : t.switchButton}</span>
           </button>
         </div>
       )}

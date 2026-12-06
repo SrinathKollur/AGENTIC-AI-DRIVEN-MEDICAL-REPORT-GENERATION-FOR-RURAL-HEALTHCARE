@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
+import { getLanguageMeta, LANG_PHRASES } from "../config/languages.js";
 
 /**
  * Checks whether both GEMINI_API_KEY and GEMINI_MODEL are configured in env.
@@ -160,7 +161,9 @@ export async function extractFromTextWithGemini(rawText) {
  */
 export async function draftExplanationWithGemini({ language, findings, safetyFeedback = null }) {
   const ai = createClient();
-  const langLabel = language === "hi" ? "Hindi (Devanagari script, simple everyday words)" : "English (simple, clear words)";
+  const langMeta = getLanguageMeta(language);
+  const langLabel = langMeta.geminiName;
+  const urgentHint = (LANG_PHRASES[language] || LANG_PHRASES.en).redFlagPrefix;
 
   const patientFacts = findings.map((f) => ({
     factId: f.factId,
@@ -190,7 +193,7 @@ export async function draftExplanationWithGemini({ language, findings, safetyFee
     "2. NEVER prescribe medicines, dosages, or tell the user to start/stop any medicine.",
     "3. Keep patient facts and guideline education strictly grounded. Every single sentence in whatItMeasures, whatResultMeans, precautions, and whenToSeeDoctor MUST end with [F-xxx] and/or [G-xxx] citing the matching factId / guidelineId.",
     "4. Respect deterministicAnalysisStatus EXACTLY. If status is High, do NOT say it is normal. If status is 'Unable to judge', clearly say there is no printed range to judge or the value is unclear.",
-    "5. If isRedFlag is true, include 'See a doctor soon' (or 'तुरंत डॉक्टर से मिलें' in Hindi) in whenToSeeDoctor.",
+    "5. If isRedFlag is true, include '" + urgentHint + "' (or 'See a doctor soon') in whenToSeeDoctor.",
     "6. Keep explanations concise (1–2 sentences per field).",
     safetyFeedback ? `\nPREVIOUS DRAFT FAILED SAFETY CHECK—FIX THESE ISSUES:\n${safetyFeedback}\n` : "",
     "=== PATIENT_FACTS (Do not confuse with general guidelines) ===",

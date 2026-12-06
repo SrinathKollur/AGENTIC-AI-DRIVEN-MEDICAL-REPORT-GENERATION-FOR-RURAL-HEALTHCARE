@@ -1,5 +1,6 @@
 import guidelines from "../data/guidelines.json";
 import redFlagConfig from "../data/redFlags.json";
+import { OFFLINE_LANG_PHRASES } from "../i18n/regionalPhrases";
 
 function parseNumericToken(valueStr) {
   if (!valueStr) return null;
@@ -43,17 +44,17 @@ function parseReferenceRange(rangeStr) {
 
 /**
  * Pure browser-side deterministic fallback pipeline for true zero-network Offline Demo Mode.
- * Mirrors the server's deterministic orchestrator stages without calling external APIs.
+ * Supports all 12 Indian languages with full citation traceability.
  */
 export function runOfflineDemoPipeline({ rawText, language = "en", consentAccepted = false, useDemoRanges = false }) {
   const trace = [];
   const t0 = performance.now();
+  const lp = OFFLINE_LANG_PHRASES[language] || OFFLINE_LANG_PHRASES.en;
 
   if (!consentAccepted) {
     return { ok: false, haltedReason: "CONSENT_REQUIRED", message: "Consent is required before processing." };
   }
 
-  // Stage 1: Intake
   trace.push({
     agent: "Intake Agent (Offline)",
     status: "completed",
@@ -63,7 +64,6 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     detail: `Validated consent & offline text (${rawText.trim().length} chars).`,
   });
 
-  // Stage 2: Extraction (pipe/colon/space parser)
   const lines = String(rawText || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const extracted = [];
   for (const line of lines) {
@@ -72,7 +72,7 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
       lower.includes("synthetic") ||
       lower.includes("lab report id") ||
       lower.includes("patient:") ||
-      !line.includes("|") && !line.includes(":")
+      (!line.includes("|") && !line.includes(":"))
     ) {
       continue;
     }
@@ -137,7 +137,6 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     };
   }
 
-  // Stage 3: Retrieval
   const retrieved = extracted.map((item) => {
     const norm = normalizeName(item.name);
     const guideline = guidelines.find((g) =>
@@ -158,7 +157,6 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     detail: `Matched ${retrieved.filter((r) => r.guideline).length}/${retrieved.length} local guidelines.`,
   });
 
-  // Stage 4: Analysis
   const analyzed = retrieved.map((item) => {
     const norm = normalizeName(item.name);
     let activeRange = item.referenceRange;
@@ -233,23 +231,20 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     detail: `Checked printed ranges (${redFlagCount} red flags).`,
   });
 
-  // Stage 5: Bilingual Template Drafting
   const isHi = language === "hi";
   const highOrLow = analyzed.filter((f) => f.analysisStatus === "High" || f.analysisStatus === "Low").length;
-  const overallSummary = isHi
-    ? `ऑफलाइन डेमो: कुल ${analyzed.length} जांच मान जांचे गए (${highOrLow} सीमा से बाहर, ${redFlagCount} तुरंत ध्यान देने योग्य)। यह केवल शैक्षिक सारांश है (${analyzed.map((f) => `[${f.factId}]`).join(", ")})।`
-    : `Offline Demo: Reviewed ${analyzed.length} lab tests (${highOrLow} outside printed range, ${redFlagCount} flagged for prompt review). Educational summary only (${analyzed.map((f) => `[${f.factId}]`).join(", ")}).`;
+  const overallSummary = lp.summaryLine(analyzed.length, highOrLow, redFlagCount, analyzed.map((f) => `[${f.factId}]`).join(", "));
 
   const explanations = analyzed.map((f) => {
     const g = f.guideline;
     const tags = f.guidelineId ? `[${f.factId}] [${f.guidelineId}]` : `[${f.factId}]`;
     const valWithUnit = `${f.value}${f.unit ? " " + f.unit : ""}`.trim();
     if (isHi) {
-      let meaning = `आपका मान ${valWithUnit} रिपोर्ट की सामान्य सीमा (${f.activeRange}) के भीतर है। ${g ? g.normalMeaningHi : ""} ${tags}`;
+      let meaning = `आपका मान ${valWithUnit} है [${f.factId}]। ${g ? g.normalMeaningHi : ""} ${tags}`;
       if (f.status !== "confirmed") meaning = `रिपोर्ट में ${f.name} का मान स्पष्ट नहीं है (${f.value}) [${f.factId}]।`;
       else if (f.analysisStatus === "Unable to judge") meaning = `मान ${valWithUnit} दर्ज है, लेकिन संदर्भ सीमा मुद्रित नहीं है [${f.factId}]।`;
-      else if (f.analysisStatus === "Low") meaning = `आपका मान ${valWithUnit} सीमा (${f.activeRange}) से कम है। ${g ? g.lowMeaningHi : ""} ${tags}`;
-      else if (f.analysisStatus === "High") meaning = `आपका मान ${valWithUnit} सीमा (${f.activeRange}) से अधिक है। ${g ? g.highMeaningHi : ""} ${tags}`;
+      else if (f.analysisStatus === "Low") meaning = `आपका मान ${valWithUnit} सीमा (${f.activeRange}) से कम है [${f.factId}]। ${g ? g.lowMeaningHi : ""} ${tags}`;
+      else if (f.analysisStatus === "High") meaning = `आपका मान ${valWithUnit} सीमा (${f.activeRange}) से अधिक है [${f.factId}]। ${g ? g.highMeaningHi : ""} ${tags}`;
       return {
         factId: f.factId,
         guidelineId: f.guidelineId,
@@ -265,24 +260,24 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
       };
     }
 
-    let meaning = `Your value (${valWithUnit}) is within the printed reference range (${f.activeRange}). ${g ? g.normalMeaningEn : ""} ${tags}`;
-    if (f.status !== "confirmed") meaning = `The value for ${f.name} (${f.value}) is uncertain or garbled and needs manual check [${f.factId}].`;
-    else if (f.analysisStatus === "Unable to judge") meaning = `Your value is ${valWithUnit}, but no reference range was printed in the report [${f.factId}].`;
-    else if (f.analysisStatus === "Low") meaning = `Your value (${valWithUnit}) is below the printed range (${f.activeRange}). ${g ? g.lowMeaningEn : ""} ${tags}`;
-    else if (f.analysisStatus === "High") meaning = `Your value (${valWithUnit}) is above the printed range (${f.activeRange}). ${g ? g.highMeaningEn : ""} ${tags}`;
+    let meaning = `${f.name} (${valWithUnit}) — ${lp.normalLabel} (${f.activeRange}) [${f.factId}]. ${g ? g.normalMeaningEn : ""} ${tags}`;
+    if (f.status !== "confirmed") meaning = `${f.name} (${f.value}): ${lp.uncertainLabel} [${f.factId}].`;
+    else if (f.analysisStatus === "Unable to judge") meaning = `${f.name}: ${valWithUnit} — ${lp.unableLabel} [${f.factId}].`;
+    else if (f.analysisStatus === "Low") meaning = `${f.name} (${valWithUnit}) — ${lp.lowLabel} (${f.activeRange}) [${f.factId}]. ${g ? g.lowMeaningEn : ""} ${tags}`;
+    else if (f.analysisStatus === "High") meaning = `${f.name} (${valWithUnit}) — ${lp.highLabel} (${f.activeRange}) [${f.factId}]. ${g ? g.highMeaningEn : ""} ${tags}`;
 
     return {
       factId: f.factId,
       guidelineId: f.guidelineId,
-      whatItMeasures: g ? `${g.summaryEn} [${g.id}]` : `No local reference found for ${f.name} [${f.factId}].`,
+      whatItMeasures: g ? `${g.summaryEn} [${g.id}]` : `${lp.noRefLabel} (${f.name}) [${f.factId}].`,
       whatResultMeans: meaning.trim(),
-      precautions: g ? `${g.precautionsEn} ${tags}` : `Show the original report to your doctor [${f.factId}].`,
+      precautions: g ? `${g.precautionsEn} ${tags}` : `${lp.bringReport} [${f.factId}].`,
       whenToSeeDoctor: f.isRedFlag
-        ? `See a doctor soon: ${f.redFlagReason} ${tags}`
+        ? `${lp.redFlagPrefix} ${f.redFlagReason} ${tags}`
         : g
           ? `${g.whenToSeeDoctorEn} ${tags}`
-          : `Consult a doctor if you have symptoms [${f.factId}].`,
-      questionsForDoctor: g?.doctorQuestionsEn || [`What does this ${f.name} result mean for me?`],
+          : `${lp.askDoctor} [${f.factId}].`,
+      questionsForDoctor: language === "en" && g?.doctorQuestionsEn?.length ? g.doctorQuestionsEn : [lp.questionFallback(f.name)],
     };
   });
 
@@ -292,10 +287,9 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     durationMs: 4,
     fallbackUsed: true,
     attempt: 1,
-    detail: `Generated ${language.toUpperCase()} explanations using offline bilingual templates.`,
+    detail: `Generated ${language.toUpperCase()} explanations using offline multilingual templates.`,
   });
 
-  // Stage 6: Safety sanity warnings
   const sanityWarnings = [];
   for (const f of analyzed) {
     if (f.numericValue !== null && f.numericValue < 0) {
@@ -318,10 +312,6 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     detail: `Verified citations & blocklist (${sanityWarnings.length} input sanity warnings).`,
   });
 
-  const disclaimer = isHi
-    ? "यह केवल शैक्षिक सारांश है। यह कोई निदान या दवा का पर्चा नहीं है। कृपया योग्य डॉक्टर से परामर्श लें।"
-    : "Educational summary only. Not a diagnosis or prescription. Consult a qualified doctor.";
-
   const abnormalList = analyzed.filter((f) => f.analysisStatus === "High" || f.analysisStatus === "Low" || f.isRedFlag);
 
   return {
@@ -330,7 +320,7 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     reportId: `DEMO-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
     language,
     inputMode: "offline_demo",
-    disclaimer,
+    disclaimer: lp.disclaimer,
     deviationNote:
       "Patient-facing educational summary with mandatory consent + doctor-handoff card (deviates from paper's mandatory clinician sign-off gate).",
     overallSummary,
@@ -338,14 +328,12 @@ export function runOfflineDemoPipeline({ rawText, language = "en", consentAccept
     explanations,
     safetyReport: { passed: true, violations: [], sanityWarnings, redFlagCount },
     doctorHandoffSummary: {
-      heading: isHi ? "अपने डॉक्टर / ANM को दिखाने के लिए सारांश" : "Show this to your doctor / ANM",
+      heading: lp.handoffHeading,
       note:
         abnormalList.length > 0
           ? abnormalList.map((f) => `${f.name}: ${f.value} ${f.unit} (${f.analysisStatus})`).join("; ")
-          : isHi
-            ? "सभी मुद्रित सीमा वाले मान सामान्य सीमा में हैं।"
-            : "All ranged values are within printed limits; share full report with your doctor.",
-      disclaimer,
+          : lp.handoffNormal,
+      disclaimer: lp.disclaimer,
     },
     reviewedBy: { clinicianName: "", notes: "", reviewedAt: null },
     trace,

@@ -1,22 +1,22 @@
 import { draftExplanationWithGemini, isGeminiConfigured } from "../services/geminiClient.js";
+import { LANG_PHRASES } from "../config/languages.js";
 
 function citeTags(finding) {
   return finding.guidelineId ? `[${finding.factId}] [${finding.guidelineId}]` : `[${finding.factId}]`;
 }
 
 /**
- * Deterministic bilingual template builder used offline, in Demo Mode,
+ * Deterministic multilingual template builder used offline, in Demo Mode,
  * or as safe fallback when Gemini fails or repeatedly fails Safety verification.
  */
 export function buildTemplateDraft(findings, language = "en") {
   const isHi = language === "hi";
+  const lp = LANG_PHRASES[language] || LANG_PHRASES.en;
   const highOrLow = findings.filter((f) => f.analysisStatus === "High" || f.analysisStatus === "Low").length;
   const redFlags = findings.filter((f) => f.isRedFlag).length;
   const factRefs = findings.map((f) => `[${f.factId}]`).join(", ");
 
-  const overallSummary = isHi
-    ? `कुल ${findings.length} जांच मान जांचे गए (${highOrLow} सीमा से बाहर, ${redFlags} तुरंत ध्यान देने योग्य)। यह केवल शैक्षिक सारांश है—पूर्ण जांच के लिए डॉक्टर को दिखाएं (${factRefs})।`
-    : `Reviewed ${findings.length} lab test items (${highOrLow} outside printed range, ${redFlags} marked for prompt doctor attention). This is an educational summary only—share it with your doctor (${factRefs}).`;
+  const overallSummary = lp.summaryLine(findings.length, highOrLow, redFlags, factRefs);
 
   const draftedFindings = findings.map((f) => {
     const g = f.guideline;
@@ -74,45 +74,41 @@ export function buildTemplateDraft(findings, language = "en") {
       };
     }
 
-    // English template
+    // English & Regional-language localized template framing
     const whatItMeasures = g
       ? `${g.summaryEn} [${g.id}]`
-      : `No local reference found for ${f.name}; the printed value is ${valWithUnit} [${f.factId}].`;
+      : `${lp.noRefLabel} (${f.name}: ${valWithUnit}) [${f.factId}].`;
 
     let whatResultMeans = "";
     if (f.status === "uncertain" || f.status === "not_mentioned") {
-      whatResultMeans = `The value for ${f.name} (${f.value}) could not be read reliably from the report and needs manual review [${f.factId}].`;
+      whatResultMeans = `${f.name} (${f.value}): ${lp.uncertainLabel} [${f.factId}].`;
     } else if (f.analysisStatus === "Unable to judge") {
-      whatResultMeans = `Your recorded value is ${valWithUnit}, but no reference range was printed on the report so status is unable to judge [${f.factId}].`;
+      whatResultMeans = `${f.name}: ${valWithUnit} — ${lp.unableLabel} [${f.factId}].`;
     } else if (f.analysisStatus === "Low") {
       whatResultMeans = g
-        ? `Your value (${valWithUnit}) is below the reference range (${f.activeRange}) [${f.factId}]. ${g.lowMeaningEn} ${tags}`
-        : `Your value (${valWithUnit}) is below the printed reference range (${f.activeRange}) [${f.factId}].`;
+        ? `${f.name} (${valWithUnit}) — ${lp.lowLabel} (${f.activeRange}) [${f.factId}]. ${g.lowMeaningEn} ${tags}`
+        : `${f.name} (${valWithUnit}) — ${lp.lowLabel} (${f.activeRange}) [${f.factId}].`;
     } else if (f.analysisStatus === "High") {
       whatResultMeans = g
-        ? `Your value (${valWithUnit}) is above the reference range (${f.activeRange}) [${f.factId}]. ${g.highMeaningEn} ${tags}`
-        : `Your value (${valWithUnit}) is above the printed reference range (${f.activeRange}) [${f.factId}].`;
+        ? `${f.name} (${valWithUnit}) — ${lp.highLabel} (${f.activeRange}) [${f.factId}]. ${g.highMeaningEn} ${tags}`
+        : `${f.name} (${valWithUnit}) — ${lp.highLabel} (${f.activeRange}) [${f.factId}].`;
     } else {
       whatResultMeans = g
-        ? `Your value is ${valWithUnit} [${f.factId}]. ${g.normalMeaningEn} ${tags}`
-        : `Your value (${valWithUnit}) is within the printed reference range (${f.activeRange}) [${f.factId}].`;
+        ? `${f.name} (${valWithUnit}) — ${lp.normalLabel} (${f.activeRange}) [${f.factId}]. ${g.normalMeaningEn} ${tags}`
+        : `${f.name} (${valWithUnit}) — ${lp.normalLabel} (${f.activeRange}) [${f.factId}].`;
     }
 
-    const precautions = g
-      ? `${g.precautionsEn} ${tags}`
-      : `Bring the original lab report when you meet your doctor or ANM [${f.factId}].`;
+    const precautions = g ? `${g.precautionsEn} ${tags}` : `${lp.bringReport} [${f.factId}].`;
 
-    let whenToSeeDoctor = g
-      ? `${g.whenToSeeDoctorEn} ${tags}`
-      : `Speak with a qualified doctor if you have any symptoms or questions about this reading [${f.factId}].`;
-
+    let whenToSeeDoctor = g ? `${g.whenToSeeDoctorEn} ${tags}` : `${lp.askDoctor} [${f.factId}].`;
     if (f.isRedFlag) {
-      whenToSeeDoctor = `See a doctor soon: ${f.redFlagReason || whenToSeeDoctor} ${tags}`;
+      whenToSeeDoctor = `${lp.redFlagPrefix} ${f.redFlagReason || whenToSeeDoctor} ${tags}`;
     }
 
-    const questionsForDoctor = g?.doctorQuestionsEn?.length
-      ? g.doctorQuestionsEn
-      : [`What does this ${f.name} reading mean alongside my symptoms?`];
+    const questionsForDoctor =
+      language === "en" && g?.doctorQuestionsEn?.length
+        ? g.doctorQuestionsEn
+        : [lp.questionFallback(f.name)];
 
     return {
       factId: f.factId,
@@ -132,7 +128,7 @@ export function buildTemplateDraft(findings, language = "en") {
 }
 
 /**
- * Drafting Agent: uses Gemini when enabled, or falls back to deterministic bilingual templates.
+ * Drafting Agent: uses Gemini when enabled, or falls back to deterministic multilingual templates.
  */
 export async function runDraftingAgent({
   findings,
@@ -170,7 +166,7 @@ export async function runDraftingAgent({
         usedRealAi: false,
         fallbackUsed: true,
         durationMs: Date.now() - started,
-        detail: `Gemini drafting unavailable (${err?.message || "error"}); used bilingual template fallback.`,
+        detail: `Gemini drafting unavailable (${err?.message || "error"}); used multilingual template fallback.`,
       };
     }
   }
@@ -182,6 +178,6 @@ export async function runDraftingAgent({
     usedRealAi: false,
     fallbackUsed: true,
     durationMs: Date.now() - started,
-    detail: `Drafted ${language.toUpperCase()} explanations via rule-based bilingual templates.`,
+    detail: `Drafted ${language.toUpperCase()} explanations via rule-based multilingual templates.`,
   };
 }

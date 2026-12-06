@@ -1,26 +1,31 @@
 import { createContext, useContext, useState, useEffect } from "react";
-import en from "./en.json";
-import hi from "./hi.json";
+import { SUPPORTED_LANG_CODES, getLanguageMeta } from "./languages";
+import { getTranslations } from "./translations";
 
 const LanguageContext = createContext();
 
 export function LanguageProvider({ children }) {
-  const [language, setLanguage] = useState(() => {
+  const [language, setLanguageState] = useState(() => {
     const saved = localStorage.getItem("rural_med_lang");
-    return saved === "hi" ? "hi" : "en";
+    return SUPPORTED_LANG_CODES.includes(saved) ? saved : "en";
   });
 
   useEffect(() => {
     localStorage.setItem("rural_med_lang", language);
-    document.documentElement.lang = language;
+    document.documentElement.lang = language === "tcy" ? "kn" : language;
   }, [language]);
 
-  const t = language === "hi" ? hi : en;
+  const setLanguage = (code) => {
+    if (SUPPORTED_LANG_CODES.includes(code)) {
+      setLanguageState(code);
+    }
+  };
 
-  const toggleLanguage = () => setLanguage((prev) => (prev === "en" ? "hi" : "en"));
+  const t = getTranslations(language);
+  const languageMeta = getLanguageMeta(language);
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, toggleLanguage, t }}>
+    <LanguageContext.Provider value={{ language, setLanguage, languageMeta, t }}>
       {children}
     </LanguageContext.Provider>
   );

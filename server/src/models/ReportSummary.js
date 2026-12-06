@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { SUPPORTED_LANG_CODES } from "../config/languages.js";
 
 const testFindingSchema = new mongoose.Schema(
   {
@@ -48,7 +49,7 @@ const traceEntrySchema = new mongoose.Schema(
  */
 const reportSummarySchema = new mongoose.Schema({
   reportId: { type: String, required: true, unique: true, index: true },
-  language: { type: String, enum: ["en", "hi"], required: true },
+  language: { type: String, enum: SUPPORTED_LANG_CODES, required: true },
   inputMode: { type: String, required: true },
   consentAccepted: { type: Boolean, required: true },
   disclaimer: { type: String, required: true },

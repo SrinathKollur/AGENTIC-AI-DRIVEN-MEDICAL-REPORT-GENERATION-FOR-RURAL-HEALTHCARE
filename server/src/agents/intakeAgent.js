@@ -1,6 +1,7 @@
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import { env } from "../config/env.js";
+import { SUPPORTED_LANG_CODES } from "../config/languages.js";
 import { extractFromImageWithGemini, isGeminiConfigured } from "../services/geminiClient.js";
 
 /**
@@ -87,11 +88,11 @@ export async function runIntakeAgent({ file, rawText, clientExtractedText, langu
     };
   }
 
-  if (!["en", "hi"].includes(language)) {
+  if (!SUPPORTED_LANG_CODES.includes(language)) {
     return {
       ok: false,
       haltedReason: "INVALID_LANGUAGE",
-      message: "Language must be 'en' or 'hi'.",
+      message: `Language must be one of: ${SUPPORTED_LANG_CODES.join(", ")}.`,
       durationMs: Date.now() - started,
       fallbackUsed: false,
     };

@@ -181,4 +181,19 @@ describe("Intake Sniffing & End-to-End Orchestrator", () => {
     expect(okResult.explanations[0].whatResultMeans.length).toBeGreaterThan(25);
     expect(okResult.trace.length).toBeGreaterThanOrEqual(6);
   });
+
+  it("supports regional Indian languages (Telugu, Kannada, Tulu, Marathi, Bengali, etc.) end-to-end", async () => {
+    for (const lang of ["te", "kn", "tcy", "ta", "ml", "mr", "gu", "pa", "bn", "or"]) {
+      const res = await runMedicalReportPipeline({
+        rawText: "Hemoglobin | 8.8 | g/dL | 12.0 - 15.5\nFasting Blood Sugar | 318 | mg/dL | 70 - 100",
+        language: lang,
+        consentAccepted: true,
+      });
+      expect(res.ok).toBe(true);
+      expect(res.language).toBe(lang);
+      expect(res.safetyReport.passed).toBe(true);
+      expect(res.disclaimer.length).toBeGreaterThan(10);
+      expect(res.doctorHandoffSummary.heading.length).toBeGreaterThan(5);
+    }
+  });
 });

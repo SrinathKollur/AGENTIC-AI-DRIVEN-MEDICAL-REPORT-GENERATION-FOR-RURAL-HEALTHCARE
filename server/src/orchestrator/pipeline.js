@@ -7,6 +7,7 @@ import { runDraftingAgent } from "../agents/draftingAgent.js";
 import { runSafetyAgent } from "../agents/safetyAgent.js";
 import { ReportSummary } from "../models/ReportSummary.js";
 import { getDatabaseStatus } from "../config/db.js";
+import { LANG_PHRASES } from "../config/languages.js";
 
 export const PIPELINE_STATES = {
   INIT: "INIT",
@@ -21,10 +22,9 @@ export const PIPELINE_STATES = {
   HALTED: "HALTED",
 };
 
-export const DISCLAIMERS = {
-  en: "Educational summary only. Not a diagnosis or prescription. Consult a qualified doctor.",
-  hi: "यह केवल शैक्षिक सारांश है। यह कोई निदान या दवा का पर्चा नहीं है। कृपया योग्य डॉक्टर से परामर्श लें।",
-};
+export const DISCLAIMERS = Object.fromEntries(
+  Object.entries(LANG_PHRASES).map(([k, v]) => [k, v.disclaimer])
+);
 
 /**
  * Generates an anonymized, HL7 FHIR R4-shaped JSON Bundle (explicitly NOT ABDM-conformant).
@@ -315,33 +315,22 @@ export async function runMedicalReportPipeline({
 
   // --- STATE 7: REVIEW GATE ---
   blackboard.state = PIPELINE_STATES.REVIEW_GATE;
-  const disclaimer = DISCLAIMERS[language] || DISCLAIMERS.en;
+  const lp = LANG_PHRASES[language] || LANG_PHRASES.en;
+  const disclaimer = lp.disclaimer;
   const abnormalList = blackboard.analyzedFindings.filter(
     (f) => f.analysisStatus === "High" || f.analysisStatus === "Low" || f.isRedFlag
   );
 
-  const doctorHandoffSummary =
-    language === "hi"
-      ? {
-          heading: "अपने डॉक्टर / ANM को दिखाने के लिए सारांश",
-          note:
-            abnormalList.length > 0
-              ? `ध्यान देने योग्य मान: ${abnormalList
-                  .map((f) => `${f.name}: ${f.value} ${f.unit} (${f.analysisStatus})`)
-                  .join("; ")}`
-              : "सभी मुद्रित सीमा वाले मान सामान्य सीमा में हैं; कृपया पूरी रिपोर्ट डॉक्टर को दिखाएं।",
-          disclaimer,
-        }
-      : {
-          heading: "Show this to your doctor / ANM",
-          note:
-            abnormalList.length > 0
-              ? `Findings outside printed range or flagged: ${abnormalList
-                  .map((f) => `${f.name}: ${f.value} ${f.unit} (${f.analysisStatus})`)
-                  .join("; ")}`
-              : "No values outside printed ranges; please review the complete report with your doctor.",
-          disclaimer,
-        };
+  const doctorHandoffSummary = {
+    heading: lp.handoffHeading,
+    note:
+      abnormalList.length > 0
+        ? `${lp.handoffAbnormal}: ${abnormalList
+            .map((f) => `${f.name}: ${f.value} ${f.unit} (${f.analysisStatus})`)
+            .join("; ")}`
+        : lp.handoffNormal,
+    disclaimer,
+  };
 
   const payload = {
     ok: true,

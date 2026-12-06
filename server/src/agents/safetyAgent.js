@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANG_PHRASES } from "../config/languages.js";
 
 const DraftFindingSchema = z.object({
   factId: z.string().min(1),
@@ -249,12 +250,12 @@ export function runSafetyAgent({ draft, analyzedFindings, language = "en" }) {
 
     // 6. Red-flag escalation check
     if (finding.isRedFlag) {
+      const lp = LANG_PHRASES[language] || LANG_PHRASES.en;
       const hasUrgentCta =
         /see a doctor soon|seek medical|urgent|promptly/i.test(cleanDoctor) ||
-        /तुरंत डॉक्टर से मिलें|तुरंत/.test(cleanDoctor);
+        /तुरंत डॉक्टर से मिलें|तुरंत|डॉक्टर|ਡਾਕਟਰ|ডাক্তার|ଡାକ୍ତର|डॉक्टर|డొక్టర్|డాక్టర్|ವೈದ್ಯ|மருத்துவர்|ഡോക്ടർ/.test(cleanDoctor);
       if (!hasUrgentCta) {
-        const prefix = language === "hi" ? "तुरंत डॉक्टर से मिलें। " : "See a doctor soon. ";
-        cleanDoctor = `${prefix}${cleanDoctor || `[${finding.factId}]`}`.trim();
+        cleanDoctor = `${lp.redFlagPrefix} ${cleanDoctor || `[${finding.factId}]`}`.trim();
       }
     }
 

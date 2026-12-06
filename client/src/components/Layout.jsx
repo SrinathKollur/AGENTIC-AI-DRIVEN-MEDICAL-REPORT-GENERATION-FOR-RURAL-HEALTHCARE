@@ -1,10 +1,11 @@
 import { Link, useLocation } from "react-router-dom";
 import { ShieldAlert, Stethoscope, Languages, WifiOff } from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
+import { SUPPORTED_LANGUAGES } from "../i18n/languages";
 import { useReport } from "../context/ReportContext";
 
 export function Layout({ children }) {
-  const { language, toggleLanguage, t } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   const { demoMode, currentReport } = useReport();
   const location = useLocation();
 
@@ -12,6 +13,14 @@ export function Layout({ children }) {
     { to: "/", label: t.navUpload },
     ...(currentReport ? [{ to: "/results", label: t.navResults }] : []),
     { to: "/about", label: t.navAbout },
+  ];
+
+  const regionGroups = [
+    { label: "Global", items: SUPPORTED_LANGUAGES.filter((l) => l.region === "Global") },
+    { label: "North India", items: SUPPORTED_LANGUAGES.filter((l) => l.region === "North") },
+    { label: "South India", items: SUPPORTED_LANGUAGES.filter((l) => l.region === "South") },
+    { label: "West India", items: SUPPORTED_LANGUAGES.filter((l) => l.region === "West") },
+    { label: "East India", items: SUPPORTED_LANGUAGES.filter((l) => l.region === "East") },
   ];
 
   return (
@@ -35,11 +44,8 @@ export function Layout({ children }) {
             <div className="bg-teal-700 p-2 rounded-lg border border-teal-500/40">
               <Stethoscope className="h-5 w-5 text-teal-100" aria-hidden="true" />
             </div>
-            <div>
-              <div className="font-bold text-base sm:text-lg leading-tight tracking-tight">
-                {t.brandName}
-              </div>
-              <div className="text-xs text-teal-200 hidden sm:block">{t.brandSubtitle}</div>
+            <div className="font-bold text-base sm:text-lg leading-tight tracking-tight">
+              {t.brandName}
             </div>
           </Link>
 
@@ -70,15 +76,25 @@ export function Layout({ children }) {
               })}
             </nav>
 
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              aria-label="Switch language between English and Hindi"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-800 hover:bg-teal-700 border border-teal-600 px-3 py-1.5 text-sm font-semibold text-white cursor-pointer"
-            >
-              <Languages className="h-4 w-4" aria-hidden="true" />
-              <span>{language === "en" ? "हिंदी / HI" : "English / EN"}</span>
-            </button>
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-teal-800 border border-teal-600 px-2.5 py-1.5 text-sm font-semibold text-white">
+              <Languages className="h-4 w-4 text-teal-200 shrink-0" aria-hidden="true" />
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                aria-label="Select application language"
+                className="bg-teal-800 text-white text-sm font-semibold focus:outline-none cursor-pointer pr-1"
+              >
+                {regionGroups.map((grp) => (
+                  <optgroup key={grp.label} label={grp.label} className="bg-slate-900 text-white">
+                    {grp.items.map((lang) => (
+                      <option key={lang.code} value={lang.code} className="bg-white text-slate-900">
+                        {lang.nativeName} ({lang.name})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </header>
@@ -87,10 +103,8 @@ export function Layout({ children }) {
 
       <footer className="border-t border-slate-200 bg-white text-slate-600 text-xs py-4 px-4">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row justify-between gap-2">
-          <span>
-            VGU Jaipur · B.Tech CSE TDP Prototype · Synthetic/Educational Demo Only · Not Clinically Validated
-          </span>
-          <span>Zero raw files stored · 7-day TTL anonymized summary (when DB connected)</span>
+          <span>CareNote · Multilingual Rural Healthcare Report Assistant</span>
+          <span>Educational summary only · Consult a qualified doctor</span>
         </div>
       </footer>
     </div>
