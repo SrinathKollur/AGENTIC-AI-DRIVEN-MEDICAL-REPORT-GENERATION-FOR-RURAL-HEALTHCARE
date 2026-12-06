@@ -1,7 +1,8 @@
-import { createRequire } from "module";
+import fs from "fs";
 
-const require = createRequire(import.meta.url);
-const redFlagConfig = require("../data/redFlags.json");
+const redFlagConfig = JSON.parse(
+  fs.readFileSync(new URL("../data/redFlags.json", import.meta.url), "utf8")
+);
 
 function normalizeName(name) {
   return String(name || "")

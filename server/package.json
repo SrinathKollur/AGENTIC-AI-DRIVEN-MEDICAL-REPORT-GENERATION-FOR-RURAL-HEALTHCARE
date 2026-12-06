@@ -4,6 +4,9 @@
   "description": "Deterministic multi-agent backend for patient-friendly lab report explanation",
   "type": "module",
   "main": "api/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",

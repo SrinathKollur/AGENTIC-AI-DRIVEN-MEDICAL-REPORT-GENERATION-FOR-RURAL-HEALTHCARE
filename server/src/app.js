@@ -15,11 +15,24 @@ app.use(
   })
 );
 
+function isOriginAllowed(origin, allowList) {
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  return allowList.some((allowed) => {
+    if (allowed === "*") return true;
+    if (allowed === cleanOrigin) return true;
+    if (allowed.includes("*")) {
+      const escaped = allowed.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+      return new RegExp(`^${escaped}$`).test(cleanOrigin);
+    }
+    return false;
+  });
+}
+
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
-      if (env.clientOrigins.includes(origin)) {
+      if (isOriginAllowed(origin, env.clientOrigins)) {
         return callback(null, true);
       }
       return callback(new Error("Origin not allowed by CORS policy."));

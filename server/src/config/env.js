@@ -11,7 +11,7 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   clientOrigins: (process.env.CLIENT_ORIGINS || "http://localhost:5173,http://localhost:4173")
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean),
   geminiApiKey: (process.env.GEMINI_API_KEY || "").trim(),
   geminiModel: (process.env.GEMINI_MODEL || "").trim(),

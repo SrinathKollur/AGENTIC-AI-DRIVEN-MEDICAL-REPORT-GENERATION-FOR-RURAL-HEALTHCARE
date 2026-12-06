@@ -1,7 +1,8 @@
-import { createRequire } from "module";
+import fs from "fs";
 
-const require = createRequire(import.meta.url);
-const guidelines = require("../data/guidelines.json");
+const guidelines = JSON.parse(
+  fs.readFileSync(new URL("../data/guidelines.json", import.meta.url), "utf8")
+);
 
 function normalizeTestName(name) {
   return String(name || "")
