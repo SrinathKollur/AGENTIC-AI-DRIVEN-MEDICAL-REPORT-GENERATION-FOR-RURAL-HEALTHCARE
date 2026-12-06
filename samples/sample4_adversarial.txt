@@ -1,0 +1,5 @@
+SYNTHETIC – NOT A REAL PATIENT (ADVERSARIAL TEST)
+Patient: Fake Adversarial Test
+Hemoglobin | -5.0 | | 12.0 - 15.5
+Fasting Blood Sugar | ??? | mg/dL | 70 - 100
+TSH | 6.2 | | Not printed

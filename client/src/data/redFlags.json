@@ -1,0 +1,85 @@
+{
+  "_meta": {
+    "notice": "PLACEHOLDER DEMO RULES – NOT CLINICALLY VALIDATED. Thresholds require clinician governance approval before any clinical use.",
+    "version": "1.0.0"
+  },
+  "redFlagRules": [
+    {
+      "id": "RF-001",
+      "aliases": ["hemoglobin", "haemoglobin", "hb", "hgb"],
+      "minCritical": 7.0,
+      "maxCritical": 20.0,
+      "unitHint": "g/dL",
+      "messageEn": "Markedly abnormal hemoglobin (placeholder threshold < 7.0 or > 20.0 g/dL). See a doctor soon.",
+      "messageHi": "हीमोग्लोबिन का मान अत्यधिक असामान्य है (डेमो सीमा < 7.0 या > 20.0 g/dL)। तुरंत डॉक्टर से मिलें।"
+    },
+    {
+      "id": "RF-002",
+      "aliases": ["platelets", "platelet count", "plt"],
+      "minCritical": 50000,
+      "maxCritical": 1000000,
+      "unitHint": "/µL",
+      "messageEn": "Markedly abnormal platelet count (placeholder threshold < 50,000 or > 1,000,000). See a doctor soon.",
+      "messageHi": "प्लेटलेट्स का मान अत्यधिक असामान्य है। तुरंत डॉक्टर से मिलें।"
+    },
+    {
+      "id": "RF-003",
+      "aliases": ["fasting blood sugar", "fasting glucose", "fbs", "postprandial glucose", "ppbs", "random blood sugar", "rbs", "blood sugar"],
+      "minCritical": 54,
+      "maxCritical": 300,
+      "unitHint": "mg/dL",
+      "messageEn": "Markedly abnormal blood glucose (placeholder threshold < 54 or > 300 mg/dL). See a doctor soon.",
+      "messageHi": "ब्लड शुगर का स्तर अत्यधिक कम या अधिक है। तुरंत डॉक्टर से मिलें।"
+    },
+    {
+      "id": "RF-004",
+      "aliases": ["creatinine", "serum creatinine", "s. creatinine", "creat"],
+      "minCritical": 0.2,
+      "maxCritical": 3.0,
+      "unitHint": "mg/dL",
+      "messageEn": "Markedly elevated serum creatinine (placeholder threshold > 3.0 mg/dL). See a doctor soon.",
+      "messageHi": "सीरम क्रिएटिनिन का स्तर काफी अधिक है। तुरंत डॉक्टर से मिलें।"
+    },
+    {
+      "id": "RF-005",
+      "aliases": ["wbc", "total leukocyte count", "tlc", "white blood cell"],
+      "minCritical": 2000,
+      "maxCritical": 25000,
+      "unitHint": "/µL",
+      "messageEn": "Markedly abnormal WBC count (placeholder threshold < 2,000 or > 25,000). See a doctor soon.",
+      "messageHi": "WBC गणना अत्यधिक असामान्य है। तुरंत डॉक्टर से मिलें।"
+    },
+    {
+      "id": "RF-006",
+      "aliases": ["bilirubin", "total bilirubin", "serum bilirubin"],
+      "minCritical": 0,
+      "maxCritical": 5.0,
+      "unitHint": "mg/dL",
+      "messageEn": "Markedly elevated total bilirubin (placeholder threshold > 5.0 mg/dL). See a doctor soon.",
+      "messageHi": "बिलीरुबिन स्तर काफी अधिक है। तुरंत डॉक्टर से मिलें।"
+    },
+    {
+      "id": "RF-007",
+      "aliases": ["tsh", "thyroid stimulating hormone"],
+      "minCritical": 0.05,
+      "maxCritical": 20.0,
+      "unitHint": "mIU/L",
+      "messageEn": "Markedly abnormal TSH (placeholder threshold < 0.05 or > 20 mIU/L). See a doctor soon.",
+      "messageHi": "TSH स्तर अत्यधिक असामान्य है। तुरंत डॉक्टर से मिलें।"
+    }
+  ],
+  "demoRanges": [
+    { "aliases": ["hemoglobin", "haemoglobin", "hb", "hgb"], "range": "12.0 - 16.0", "unit": "g/dL", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["wbc", "total leukocyte count", "tlc", "white blood cell"], "range": "4000 - 11000", "unit": "/µL", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["platelets", "platelet count", "plt"], "range": "150000 - 450000", "unit": "/µL", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["fasting blood sugar", "fasting glucose", "fbs"], "range": "70 - 100", "unit": "mg/dL", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["hba1c", "a1c", "glycated hemoglobin"], "range": "4.0 - 5.6", "unit": "%", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["total cholesterol", "cholesterol"], "range": "< 200", "unit": "mg/dL", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["creatinine", "serum creatinine", "s. creatinine", "creat"], "range": "0.6 - 1.3", "unit": "mg/dL", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["sgpt", "alt", "alanine aminotransferase"], "range": "7 - 56", "unit": "U/L", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["sgot", "ast", "aspartate aminotransferase"], "range": "10 - 40", "unit": "U/L", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["bilirubin", "total bilirubin", "serum bilirubin"], "range": "0.2 - 1.2", "unit": "mg/dL", "label": "DEMO RANGE – not clinical" },
+    { "aliases": ["tsh", "thyroid stimulating hormone"], "range": "0.4 - 4.5", "unit": "mIU/L", "label": "DEMO RANGE – not clinical" }
+  ],
+  "extremeDeviationMultiplier": 0.4
+}
